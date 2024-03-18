@@ -1,15 +1,37 @@
 use crate::knowledge_base::rule::Rule;
 
+use serde::{Serialize,Deserialize};
+use std::fmt;
 
-#[derive(Debug)]
+#[derive(Debug,Serialize,Deserialize)]
 pub struct Bc {
     base_regle: Vec<Rule>,
     base_fait: Vec<String>
 }
 
+/*
+impl fmt::Display for Bc {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        writeln!(f, "base fait:{}, base regle: {} ", 
+                    self.base_fait.join("\t"), 
+                    self.base_regle
+                                .iter()
+                                .map(|x:&Rule| x.to_string())
+                                .collect::<Vec<String>>()
+                                .concat())
+    }
+}*/
+
 impl Bc {
     pub fn new(base_regle: Vec<Rule>, base_fait: Vec<String>) -> Self {
         Self { base_regle, base_fait }
+    }
+
+    pub fn with_base_regle(base_regle: Vec<Rule>) -> Self {
+        Self { 
+            base_regle: base_regle,
+            base_fait: Vec::new() 
+        }
     }
     
     pub fn forward_chaining(&mut self,faits:Vec<String>) -> bool{

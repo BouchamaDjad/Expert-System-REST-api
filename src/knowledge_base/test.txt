@@ -1,0 +1,31 @@
+mod knowledge_base;
+
+use std::vec;
+
+use knowledge_base::{
+    BC::Bc,
+    rule::Rule
+};
+
+fn main() {
+
+    let bc = &mut Bc::new(
+        vec![
+            Rule::new(["F".to_string()].to_vec(),["T".to_string()].to_vec()),
+            Rule::new(vec!["H".to_string(),"T".to_string()].to_vec(),vec!["G".to_string()].to_vec())
+        ],
+        vec!["F".to_string()].to_vec()
+    );
+
+    bc.base_fait_mut().push("H".to_string());
+
+    println!("{:?}",bc);      
+
+    println!("is G satisfied? \n {}",bc.forward_chaining(vec![String::from("G")]));
+
+    println!("is G satisfied? \n {}",bc.backward_chaining(vec![String::from("G")]));
+
+    println!("Knowledge base after chaining");
+
+    println!("{:?}",bc);
+}
