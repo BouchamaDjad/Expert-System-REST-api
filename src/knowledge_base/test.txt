@@ -7,6 +7,26 @@ use knowledge_base::{
     rule::Rule
 };
 
+impl fmt::Display for Bc {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        writeln!(f, "base fait:{}, base regle: {} ", 
+                    self.base_fait.join("\t"), 
+                    self.base_regle
+                                .iter()
+                                .map(|x:&Rule| x.to_string())
+                                .collect::<Vec<String>>()
+                                .concat())
+    }
+}
+
+impl fmt::Display for Rule {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        writeln!(f, "Rule : premisses: {}, conclusions: {} ",
+                    self.premisses.join(" "), 
+                    self.conclusions.join(" "))
+    }
+}
+
 fn main() {
 
     let bc = &mut Bc::new(

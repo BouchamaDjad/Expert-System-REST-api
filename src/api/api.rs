@@ -1,25 +1,32 @@
 use std::sync::Mutex;
 
 use actix_web::{
-    get, put, http::StatusCode, post, web::{Data, Json,Path}, HttpResponse, Result
+    http::StatusCode,
+    get,
+    post,
+    put, 
+    web::{self, Data, Json, Path}, 
+    HttpResponse, 
+    Result
 };
 
 use log::{log, Level};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::knowledge_base::BC::Bc;
+use crate::knowledge_base::bc::Bc;
+use crate::Rule;
 
 #[derive(Deserialize)]
-pub struct KbInitializer{
-    pub base_fait: Vec<String>
+struct KbInitializer{
+    base_fait: Vec<String>,
+    base_regle: Vec<Rule>
 }
 
-#[derive(Deserialize)]
-pub struct Goals{
-    pub goals: Vec<String>
+#[derive(Deserialize,Serialize)]
+struct Goals{
+    goals: Vec<String>
 }
-
 
 #[derive(Serialize,Deserialize,Debug)]
 enum ChainingType{
@@ -27,22 +34,21 @@ enum ChainingType{
     Backward,
 }
 
-#[post("/KB/init/")]
-pub async fn init_knowledge_base(bc_data:Data<Mutex<Bc>>,request:Json<KbInitializer>) -> HttpResponse {
+#[post("/init")]
+async fn init_knowledge_base(bc_data:Data<Mutex<Bc>>,request:Json<KbInitializer>) -> HttpResponse {
     
     log!(Level::Debug,"request {}",serde_json::json!(request.base_fait).to_string());
 
-    let mut bc = bc_data.lock().unwrap();
+    *(bc_data.lock().unwrap()) = Bc::new(
+                            request.base_regle.clone(),
+                            request.base_fait.clone()
+                        );
     
-    bc.set_base_fait(request.into_inner().base_fait.clone());
-    
-    HttpResponse::Ok().json(json!(*bc))
+    HttpResponse::Ok().json(json!(*(bc_data.lock().unwrap())))
 }
 
-#[put("/KB/chaining/{chaining_type}/")]
-pub async fn activate_chaining(bc_data:Data<Mutex<Bc>>,
-                    chaining_type:Path<ChainingType>,
-                    request:Json<Goals>) -> HttpResponse {
+#[put("/chaining/{chaining_type}")]
+async fn activate_chaining(bc_data:Data<Mutex<Bc>>,chaining_type:Path<ChainingType>,request:Json<Goals>) -> HttpResponse {
 
     
     log!(Level::Debug,"request {} {}",serde_json::json!(*chaining_type).to_string(),serde_json::json!(request.goals.to_vec()));
@@ -57,13 +63,13 @@ pub async fn activate_chaining(bc_data:Data<Mutex<Bc>>,
    log!(Level::Debug,"result {}",result);
 
     match result {
-        true => HttpResponse::Ok().json(format!("Le fait {:?} a été prouvé\n",request.goals.to_vec())),
+        true => HttpResponse::Ok().json("Les goals ont été prouvé"),
         false => HttpResponse::new(StatusCode::INTERNAL_SERVER_ERROR)
     }
 }
 
-#[get("/KB/")]
-pub async fn get_kb(bc_data:Data<Mutex<Bc>>) -> HttpResponse{
+#[get("/")]
+async fn get_kb(bc_data:Data<Mutex<Bc>>) -> HttpResponse{
 
     let bc = bc_data.lock().unwrap();
     
@@ -72,16 +78,35 @@ pub async fn get_kb(bc_data:Data<Mutex<Bc>>) -> HttpResponse{
     HttpResponse::Ok().json(json!(*bc))
 }
 
-pub async fn not_found() -> Result<HttpResponse> {
+async fn not_found() -> Result<HttpResponse> {
 
     let response = json!({
-        "err_message": "endpoint not supported".to_string(),
-        "allowed endpoints":[
-                "/KB/init/",
-                "/KB/chaining/{chaining_type}/",
-                "/KB/"
-        ]
+        "err_message": "endpoint not supported",
+        "allowed endpoints":{
+                "/KB/init": {
+                    "method":"POST",
+                    "body":["base_fait","base_regle"]
+                },
+                "/KB/chaining/{chaining_type}":{
+                    "method":"PUT",
+                    "body":["goals"],
+                    "chaining-type":[
+                        "Forward","Backward"
+                    ]
+                },
+                "/KB/":{"method":"GET"}
+        }
     });
 
     Ok(HttpResponse::NotFound().json(response))
+}
+
+pub fn config(cfg: &mut web::ServiceConfig) {
+    cfg.service(
+        web::scope("/KB")
+                    .service(init_knowledge_base)
+                    .service(activate_chaining)
+                    .service(get_kb)
+                    .default_service(web::route().to(not_found))
+    );
 }
